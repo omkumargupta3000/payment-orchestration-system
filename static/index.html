@@ -11,7 +11,7 @@
     <h1>Payment Orchestration & Transaction Routing System</h1>
     <p class="subtitle">
       A simulated payment orchestration layer that routes transactions across
-      multiple PSPs, with retries and idempotency. No real payments are processed.
+      multiple PSPs, with retries and idempotency. No real payments are processed. This shared demo is public: use fictional IDs only.
     </p>
   </header>
 
@@ -50,13 +50,13 @@
         <h2>Process a Payment</h2>
         <form id="payment-form">
           <label>Customer ID
-            <input type="text" id="customer_id" value="CUST101" required />
+            <input type="text" id="customer_id" maxlength="128" value="CUST101" required />
           </label>
           <label>Order ID
-            <input type="text" id="order_id" required />
+            <input type="text" id="order_id" maxlength="128" required />
           </label>
           <label>Amount
-            <input type="number" id="amount" step="0.01" min="0.01" value="1499" required />
+            <input type="number" id="amount" step="0.01" min="0.01" max="1000000000" value="1499" required />
           </label>
           <label>Currency
             <select id="currency">
@@ -73,7 +73,7 @@
             </select>
           </label>
           <label>Idempotency Key
-            <input type="text" id="idempotency_key" required />
+            <input type="text" id="idempotency_key" maxlength="128" required />
             <button type="button" id="generate-key-btn" class="small-btn">Generate</button>
           </label>
           <button type="submit" id="submit-btn">Process Payment</button>

@@ -7,12 +7,12 @@ SUPPORTED_CURRENCIES = {"INR", "USD"}
 
 
 class PaymentCreateRequest(BaseModel):
-    order_id: str = Field(..., min_length=1)
-    amount: float = Field(..., gt=0)
+    order_id: str = Field(..., min_length=1, max_length=128)
+    amount: float = Field(..., gt=0, le=1_000_000_000, allow_inf_nan=False)
     currency: str = "INR"
     payment_method: str
-    customer_id: str = Field(..., min_length=1)
-    idempotency_key: str = Field(..., min_length=1)
+    customer_id: str = Field(..., min_length=1, max_length=128)
+    idempotency_key: str = Field(..., min_length=1, max_length=128)
 
     @field_validator("payment_method")
     @classmethod

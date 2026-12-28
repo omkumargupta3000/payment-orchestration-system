@@ -76,3 +76,23 @@ def test_list_payments_filter_by_status():
     assert response.status_code == 200
     for txn in response.json():
         assert txn["status"] == "SUCCESS"
+
+@pytest.mark.parametrize("amount", [0, 1_000_000_001, "Infinity"])
+def test_invalid_amount_returns_422(amount):
+    assert client.post("/api/payments", json=make_payload(amount=amount)).status_code == 422
+
+
+def test_invalid_latency_returns_422():
+    response = client.patch("/api/psps/PSP%20Alpha", json={"avg_latency_ms": 10001})
+    assert response.status_code == 422
+
+
+def test_analytics_separates_currencies(monkeypatch):
+    from app.services import payment_service
+    monkeypatch.setattr(payment_service.psp_service, "call_psp", lambda *args: {"success": True, "latency_ms": 50})
+    for currency, amount in [("INR", 125), ("USD", 15)]:
+        response = client.post("/api/payments", json=make_payload(currency=currency, amount=amount, idempotency_key=currency))
+        assert response.status_code == 200
+    summary = client.get("/api/analytics/summary").json()
+    assert summary["amounts_by_currency"] == {"INR": 125, "USD": 15}
+    assert summary["total_amount"] is None

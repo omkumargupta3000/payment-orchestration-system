@@ -24,12 +24,13 @@ def get_summary(db: Session = Depends(get_db)):
         .scalar()
         or 0
     )
-    total_amount = (
-        db.query(func.coalesce(func.sum(Transaction.amount), 0))
+    currency_totals = dict(
+        db.query(Transaction.currency, func.sum(Transaction.amount))
         .filter(Transaction.status == "SUCCESS")
-        .scalar()
-        or 0
+        .group_by(Transaction.currency)
+        .all()
     )
+    amounts_by_currency = {currency: round(amount, 2) for currency, amount in currency_totals.items()}
     avg_latency = (
         db.query(func.coalesce(func.avg(Transaction.processing_time_ms), 0))
         .filter(Transaction.status.in_(["SUCCESS", "FAILED"]))
@@ -44,7 +45,9 @@ def get_summary(db: Session = Depends(get_db)):
         "successful_transactions": successful,
         "failed_transactions": failed,
         "success_rate": round(success_rate, 2),
-        "total_amount": round(total_amount, 2),
+        "amounts_by_currency": amounts_by_currency,
+        # Preserve the legacy total only when amounts are comparable.
+        "total_amount": next(iter(amounts_by_currency.values()), 0) if len(amounts_by_currency) <= 1 else None,
         "average_latency_ms": round(avg_latency, 2),
     }
 

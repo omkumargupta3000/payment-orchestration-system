@@ -23,6 +23,7 @@ def create_payment(payload: PaymentCreateRequest, db: Session = Depends(get_db))
         )
         if transaction is None:
             raise HTTPException(status_code=500, detail="Could not process payment")
+        transaction = payment_service.check_idempotency_payload(transaction, payload)
 
     return transaction
 

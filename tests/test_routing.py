@@ -158,3 +158,6 @@ def test_all_psps_failing_results_in_failed_status(db_session):
 
     transaction = payment_service.create_payment(db_session, payload)
     assert transaction.status == "FAILED"
+
+    assert transaction.retry_count == 1
+    assert len(transaction.attempted_psps.split(",")) == 2

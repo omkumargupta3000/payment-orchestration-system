@@ -153,7 +153,8 @@ this safely:
 2. `idempotency_key` has a **unique constraint** at the database level.
 3. Before creating a transaction, the orchestrator checks if a transaction
    with that key already exists. If it does, the existing transaction is
-   returned immediately - no new processing happens.
+   returned immediately if the payment details match; reusing the same key
+   with different payment details returns HTTP 409.
 4. As a safety net for race conditions (two identical requests arriving at
    almost the same time), the API also catches the `IntegrityError` that
    the unique constraint would raise, and falls back to fetching the
@@ -194,8 +195,8 @@ is visible for any transaction.
 ## Running Locally
 
 ```bash
-git clone <your-repo-url>
-cd payment-orchestrator
+git clone https://github.com/omkumargupta3000/payment-orchestration-system.git
+cd payment-orchestration-system
 
 python -m venv venv
 source venv/bin/activate      # Windows: venv\Scripts\activate
@@ -212,10 +213,15 @@ the FastAPI app.
 
 ```bash
 pytest -v
-```
+node --test tests/test_dashboard.cjs  # optional frontend checks (Node 18+)\n```
 
 Tests cover payment creation, idempotency (duplicate key handling), PSP
-routing/scoring, and retry behaviour on failure.
+routing/scoring, retry behaviour, invalid input, and currency-aware analytics.
+
+The dashboard is a shared simulation: use only fictional identifiers. Monetary
+amounts use floating-point storage for simplicity, not a production settlement
+ledger. Successful totals are grouped by currency; no exchange-rate conversion
+is attempted. PSP latency is capped at 10,000 ms.
 
 
 ## Demo Scenarios
@@ -230,7 +236,7 @@ routing/scoring, and retry behaviour on failure.
    set up a clear "will fail first" vs "backup" pair using the demo panel:
    - Deactivate the third PSP so only two are in play.
    - PSP #1 ("fails first"): success rate `0`, latency low (e.g. `50`) -
-     keeps its score just above zero so it's still picked first, and it
+     keeps its score at -2.5 so it's still picked first, and it
      will always fail the simulated call.
    - PSP #2 ("backup"): success rate `1`, latency high (e.g. `3000`) -
      pushes its score below PSP #1's, so it's only tried on retry, and it

@@ -24,7 +24,7 @@ def create_payment(db: Session, payload: PaymentCreateRequest) -> Transaction:
         .first()
     )
     if existing:
-        return existing
+        return check_idempotency_payload(existing, payload)
 
     # --- 2. create the transaction in CREATED state ---------------------------
     transaction = Transaction(
@@ -66,6 +66,7 @@ def _process_transaction(db: Session, transaction: Transaction) -> None:
             transaction.status = "FAILED"
             transaction.attempted_psps = ",".join(attempted)
             transaction.processing_time_ms = total_latency
+            transaction.retry_count = max(0, len(attempted) - 1)
             db.commit()
             return
 
@@ -79,6 +80,7 @@ def _process_transaction(db: Session, transaction: Transaction) -> None:
             transaction.attempted_psps = ",".join(attempted)
             transaction.retry_count = attempt_number
             transaction.processing_time_ms = total_latency
+            transaction.retry_count = max(0, len(attempted) - 1)
             db.commit()
             return
 
@@ -94,6 +96,14 @@ def _process_transaction(db: Session, transaction: Transaction) -> None:
     transaction.retry_count = attempt_number - 1
     transaction.processing_time_ms = total_latency
     db.commit()
+
+
+def check_idempotency_payload(transaction: Transaction, payload: PaymentCreateRequest) -> Transaction:
+    """Reject accidental key reuse for a different logical payment."""
+    fields = ("order_id", "customer_id", "amount", "currency", "payment_method")
+    if any(getattr(transaction, field) != getattr(payload, field) for field in fields):
+        raise HTTPException(status_code=409, detail="Idempotency key already used for a different payment")
+    return transaction
 
 
 def get_transaction_by_idempotency_key(db: Session, idempotency_key: str):

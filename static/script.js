@@ -14,8 +14,13 @@ async function fetchJSON(url, options = {}) {
   return data;
 }
 
-function formatCurrency(amount) {
-  return "₹" + Number(amount).toFixed(2);
+function formatCurrency(amount, currency = "INR") {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(amount);
+}
+
+// Treat user input and API responses as text, never executable markup.
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"\x27]/g, (char) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "\x27": "&#39;"})[char]);
 }
 
 function formatDate(isoString) {
@@ -35,7 +40,7 @@ async function loadSummary() {
   document.getElementById("stat-success").textContent = summary.successful_transactions;
   document.getElementById("stat-failed").textContent = summary.failed_transactions;
   document.getElementById("stat-rate").textContent = summary.success_rate + "%";
-  document.getElementById("stat-amount").textContent = formatCurrency(summary.total_amount);
+  document.getElementById("stat-amount").textContent = Object.entries(summary.amounts_by_currency).map(([currency, amount]) => formatCurrency(amount, currency)).join(" / ") || "—";
   document.getElementById("stat-latency").textContent =
     Math.round(summary.average_latency_ms) + " ms";
 }
@@ -51,7 +56,7 @@ async function loadPSPPerformance() {
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
-      <span class="card-label">${psp.name} ${psp.is_active ? "" : "(inactive)"}</span>
+      <span class="card-label">${escapeHTML(psp.name)} ${psp.is_active ? "" : "(inactive)"}</span>
       <span class="card-value">${
         psp.observed_success_rate !== null ? psp.observed_success_rate + "%" : "-"
       }</span>
@@ -74,14 +79,14 @@ async function loadPSPConfig() {
     const row = document.createElement("div");
     row.className = "psp-config-row";
     row.innerHTML = `
-      <span class="psp-name">${psp.name}</span>
+      <span class="psp-name">${escapeHTML(psp.name)}</span>
       <label>
         Success rate
         <input type="number" min="0" max="1" step="0.01" value="${psp.success_rate}" data-field="success_rate" />
       </label>
       <label>
         Latency (ms)
-        <input type="number" min="1" step="10" value="${psp.avg_latency_ms}" data-field="avg_latency_ms" />
+        <input type="number" min="1" max="10000" step="1" value="${psp.avg_latency_ms}" data-field="avg_latency_ms" />
       </label>
       <label>
         <input type="checkbox" ${psp.is_active ? "checked" : ""} data-field="is_active" />
@@ -129,11 +134,11 @@ async function loadTransactions() {
   transactions.forEach((txn) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${txn.transaction_id}</td>
-      <td>${txn.order_id}</td>
-      <td>${formatCurrency(txn.amount)}</td>
-      <td>${txn.selected_psp || "-"}</td>
-      <td><span class="status-badge status-${txn.status}">${txn.status}</span></td>
+      <td>${escapeHTML(txn.transaction_id)}</td>
+      <td>${escapeHTML(txn.order_id)}</td>
+      <td>${formatCurrency(txn.amount, txn.currency)}</td>
+      <td>${escapeHTML(txn.selected_psp || "-")}</td>
+      <td><span class="status-badge status-${escapeHTML(txn.status)}">${escapeHTML(txn.status)}</span></td>
       <td>${txn.retry_count}</td>
       <td>${formatDate(txn.created_at)}</td>
     `;
@@ -151,6 +156,7 @@ document.getElementById("payment-form").addEventListener("submit", async (e) => 
   e.preventDefault();
 
   const submitBtn = document.getElementById("submit-btn");
+  let paymentAccepted = false;
   const resultBox = document.getElementById("payment-result");
   submitBtn.disabled = true;
   submitBtn.textContent = "Processing...";
@@ -171,11 +177,12 @@ document.getElementById("payment-form").addEventListener("submit", async (e) => 
       body: JSON.stringify(payload),
     });
 
+    paymentAccepted = true;
     resultBox.classList.remove("hidden");
     resultBox.innerHTML = `
-      <div class="row"><span>Transaction ID</span><strong>${txn.transaction_id}</strong></div>
-      <div class="row"><span>Status</span><strong>${txn.status}</strong></div>
-      <div class="row"><span>Selected PSP</span><strong>${txn.selected_psp || "-"}</strong></div>
+      <div class="row"><span>Transaction ID</span><strong>${escapeHTML(txn.transaction_id)}</strong></div>
+      <div class="row"><span>Status</span><strong>${escapeHTML(txn.status)}</strong></div>
+      <div class="row"><span>Selected PSP</span><strong>${escapeHTML(txn.selected_psp || "-")}</strong></div>
       <div class="row"><span>Retry Count</span><strong>${txn.retry_count}</strong></div>
       <div class="row"><span>Processing Time</span><strong>${txn.processing_time_ms} ms</strong></div>
     `;
@@ -183,11 +190,12 @@ document.getElementById("payment-form").addEventListener("submit", async (e) => 
     await Promise.all([loadSummary(), loadPSPPerformance(), loadTransactions()]);
   } catch (err) {
     resultBox.classList.remove("hidden");
-    resultBox.innerHTML = `<div class="row"><span>Error</span><strong>${err.message}</strong></div>`;
+    resultBox.innerHTML = `<div class="row"><span>Error</span><strong>${escapeHTML(err.message)}</strong></div>`;
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = "Process Payment";
-    document.getElementById("idempotency_key").value = randomIdempotencyKey();
+    // Keep the key after a network/API failure so the same request can be retried.
+    if (paymentAccepted) document.getElementById("idempotency_key").value = randomIdempotencyKey();
   }
 });
 

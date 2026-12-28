@@ -37,13 +37,12 @@ def make_payload(**overrides):
 
 def test_duplicate_idempotency_key_returns_same_transaction():
     first = client.post("/api/payments", json=make_payload())
-    second = client.post("/api/payments", json=make_payload(order_id="ORD9999"))
+    second = client.post("/api/payments", json=make_payload())
 
     assert first.status_code == 200
     assert second.status_code == 200
 
-    # same idempotency key -> same transaction id, even though order_id differs
-    # in the second request (it should be ignored since the txn already exists)
+    # Same key and payload returns the same transaction.
     assert first.json()["transaction_id"] == second.json()["transaction_id"]
     assert second.json()["order_id"] == "ORD2001"
 
@@ -65,3 +64,11 @@ def test_different_idempotency_keys_create_different_transactions():
     second = client.post("/api/payments", json=make_payload(idempotency_key="PAY-IDEMP-B"))
 
     assert first.json()["transaction_id"] != second.json()["transaction_id"]
+
+
+def test_key_reuse_with_changed_payload_returns_conflict():
+    first = client.post("/api/payments", json=make_payload())
+    second = client.post("/api/payments", json=make_payload(order_id="ORD9999"))
+    assert first.status_code == 200
+    assert second.status_code == 409
+    assert len(client.get("/api/payments").json()) == 1
