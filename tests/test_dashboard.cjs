@@ -18,3 +18,14 @@ test('currency formatter distinguishes USD from INR', () => {
   assert.match(sandbox.formatCurrency(10, 'USD'), /\$/);
   assert.match(sandbox.formatCurrency(10, 'INR'), /₹/);
 });
+
+test('history search is case insensitive and limited to transaction/order/PSP labels', () => {
+  const rows = [
+    {transaction_id: 'TXN-1', order_id: 'ORD-CAT', selected_psp: 'PSP Alpha'},
+    {transaction_id: 'TXN-2', order_id: 'ORD-DOG', selected_psp: null},
+  ];
+  assert.equal(sandbox.filterTransactions(rows, '  psp alpha ')[0], rows[0]);
+  assert.equal(sandbox.filterTransactions(rows, 'ord-dog')[0], rows[1]);
+  assert.equal(sandbox.filterTransactions(rows, 'unknown').length, 0);
+  assert.equal(sandbox.filterTransactions(rows, '').length, 2);
+});

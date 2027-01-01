@@ -17,7 +17,8 @@
 
   <main>
     <!-- Summary cards -->
-    <section id="summary-cards" class="card-grid">
+    <p id="summary-error" class="status-note" role="status" hidden></p>
+    <section id="summary-cards" class="card-grid" aria-label="Transaction summary" aria-busy="true">
       <div class="card">
         <span class="card-label">Total Transactions</span>
         <span class="card-value" id="stat-total">-</span>
@@ -76,10 +77,10 @@
             <input type="text" id="idempotency_key" maxlength="128" required />
             <button type="button" id="generate-key-btn" class="small-btn">Generate</button>
           </label>
-          <button type="submit" id="submit-btn">Process Payment</button>
+          <button type="submit" id="submit-btn" class="progress-button">Process Payment</button>
         </form>
 
-        <div id="payment-result" class="result-box hidden"></div>
+        <div id="payment-result" class="result-box hidden" role="status"></div>
       </section>
 
       <!-- PSP config / demo panel -->
@@ -89,14 +90,16 @@
           Tweak these to demonstrate retry behaviour or routing decisions -
           e.g. deactivate a PSP, or lower a PSP's success rate.
         </p>
-        <div id="psp-config-list"></div>
+        <p id="config-error" class="status-note" role="status" hidden></p>
+        <div id="psp-config-list" aria-busy="true"><div class="placeholder placeholder-config" aria-hidden="true"></div><div class="placeholder placeholder-config" aria-hidden="true"></div><div class="placeholder placeholder-config" aria-hidden="true"></div></div>
       </section>
     </div>
 
     <!-- PSP performance -->
     <section class="panel">
       <h2>PSP Performance</h2>
-      <div id="psp-performance" class="card-grid"></div>
+      <p id="performance-error" class="status-note" role="status" hidden></p>
+      <div id="psp-performance" class="card-grid" aria-busy="true"><div class="placeholder placeholder-card" aria-hidden="true"></div><div class="placeholder placeholder-card" aria-hidden="true"></div><div class="placeholder placeholder-card" aria-hidden="true"></div></div>
     </section>
 
     <!-- Transaction history -->
@@ -104,7 +107,12 @@
       <div class="panel-header">
         <h2>Transaction History</h2>
         <div class="filters">
-          <select id="filter-status">
+          <label class="history-search">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <span class="sr-only">Search transaction ID, order ID or PSP</span>
+            <input id="transaction-query" type="search" placeholder="Search history" autocomplete="off" />
+          </label>
+          <select id="filter-status" aria-label="Filter transaction status">
             <option value="">All Statuses</option>
             <option value="SUCCESS">SUCCESS</option>
             <option value="FAILED">FAILED</option>
@@ -112,10 +120,12 @@
             <option value="RETRYING">RETRYING</option>
             <option value="CREATED">CREATED</option>
           </select>
-          <button id="refresh-btn" class="small-btn">Refresh</button>
+          <button id="refresh-btn" class="small-btn progress-button">Refresh</button>
         </div>
       </div>
-      <table id="transactions-table">
+      <p id="history-status" class="status-note" role="status">Loading transaction history…</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Transaction history table">
+      <table id="transactions-table" aria-busy="true">
         <thead>
           <tr>
             <th>Transaction ID</th>
@@ -127,8 +137,9 @@
             <th>Created At</th>
           </tr>
         </thead>
-        <tbody id="transactions-body"></tbody>
+        <tbody id="transactions-body"><tr><td colspan="7"><div class="placeholder placeholder-row" aria-hidden="true"></div></td></tr><tr><td colspan="7"><div class="placeholder placeholder-row" aria-hidden="true"></div></td></tr></tbody>
       </table>
+      </div>
     </section>
   </main>
 
